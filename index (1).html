@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Calculator</title>
+<style>
+:root{color-scheme:light dark;--bg:#dfe6e3;--body:#26434d;--screen:#c5d6b4;--ink:#17261c;--key:#f4f6f2;--op:#8fc1c9;--eq:#f2b33d}
+@media(prefers-color-scheme:dark){:root{--bg:#10191d}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);font-family:"Trebuchet MS",Verdana,sans-serif}
+main{width:100%;max-width:340px;background:var(--body);color:#fff;padding:18px;border-radius:14px 14px 34px 34px}
+h1{font-size:1.1rem;margin:0 0 12px}
+.screen{background:var(--screen);color:var(--ink);border-radius:6px;padding:10px 12px;text-align:right;overflow-wrap:anywhere}
+#expr{min-height:1.3em;font-size:.95rem}
+#out{font-size:2.2rem;font-weight:bold}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+button{font:inherit;font-size:1.2rem;padding:14px 0;border:0;border-radius:10px;background:var(--key);color:var(--ink);cursor:pointer}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+.op{background:var(--op)}
+.eq{background:var(--eq);grid-column:span 2}
+h2{font-size:1rem;margin:18px 0 6px}
+ul{list-style:none;margin:0;padding:0;max-height:110px;overflow:auto;text-align:right;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Calculator</h1>
+  <div class="screen" aria-live="polite"><div id="expr"></div><div id="out">0</div></div>
+  <div class="keys" id="keys"></div>
+  <h2>History</h2>
+  <ul id="history"><li>No calculations yet.</li></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = "0", first = null, op = null, fresh = true, empty = true, rooted = false;
+
+const fmt = n => String(Number(n.toPrecision(10)));
+
+function show(text) { $("out").textContent = text; }
+
+function reset() {
+  current = "0"; first = null; op = null; fresh = true;
+  $("expr").textContent = ""; show(current);
+}
+
+function fail(message) { reset(); show("Error"); $("expr").textContent = message; }
+
+function record(label, result) {
+  if (!Number.isFinite(result)) return fail("Result is undefined or too large");
+  if (empty) { $("history").innerHTML = ""; empty = false; }
+  const li = document.createElement("li");
+  li.textContent = label + " = " + fmt(result);
+  $("history").prepend(li);
+  current = fmt(result); fresh = true; show(current);
+  return true;
+}
+
+function equals() {
+  if (op === null) return true;
+  const a = first, b = Number(current);
+  if ((op === "÷" || op === "%") && b === 0) return fail("Cannot divide by zero");
+  const result = { "+": a + b, "−": a - b, "×": a * b, "÷": a / b, "%": a % b, "^": a ** b }[op];
+  const label = fmt(a) + " " + op + " " + fmt(b);
+  op = null; first = null; $("expr").textContent = label;
+  return record(label, result);
+}
+
+function press(key) {
+  const hadRoot = rooted;
+  rooted = false;
+  if (/^\d$/.test(key)) {
+    if (fresh && op === null) $("expr").textContent = "";
+    current = fresh || current === "0" ? key : current + key;
+    fresh = false; show(current);
+  } else if (key === ".") {
+    if (fresh) { current = "0."; fresh = false; }
+    else if (!current.includes(".")) current += ".";
+    show(current);
+  } else if (key === "C") {
+    reset();
+  } else if (key === "⌫") {
+    if (!fresh) { current = current.slice(0, -1); if (current === "" || current === "-") current = "0"; show(current); }
+  } else if (key === "±") {
+    if (Number(current) !== 0) { current = current.startsWith("-") ? current.slice(1) : "-" + current; show(current); }
+  } else if (key === "√") {
+    const n = Number(current);
+    if (n < 0) return fail("No square root of a negative number");
+    record("√" + fmt(n), Math.sqrt(n));
+    rooted = op !== null;
+  } else if (key === "=") {
+    equals();
+  } else {
+    if (op !== null && (!fresh || hadRoot) && !equals()) return;
+    first = Number(current); op = key; fresh = true;
+    $("expr").textContent = fmt(first) + " " + op;
+  }
+}
+
+["C","⌫","%","÷", "√","^","±","×", "7","8","9","−", "4","5","6","+", "1","2","3",".", "0","="].forEach(k => {
+  const b = document.createElement("button");
+  b.textContent = k;
+  if ("÷×−+%^√".includes(k)) b.className = "op";
+  if (k === "=") b.className = "eq";
+  if (k === "0") b.style.gridColumn = "span 2";
+  b.onclick = () => press(k);
+  $("keys").appendChild(b);
+});
+
+document.addEventListener("keydown", e => {
+  const map = { "*": "×", "/": "÷", "-": "−", Enter: "=", Backspace: "⌫", Escape: "C" };
+  const k = map[e.key] || e.key;
+  if (/^[\d.+%^=]$/.test(k) || ["×","÷","−","⌫","C"].includes(k)) { e.preventDefault(); press(k); }
+});
+</script>
+</body>
+</html>
